@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CalWildlife Tracker — CDFW</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --g0: #1b4332;
+      --g1: #2d6a4f;
+      --g2: #40916c;
+      --g3: #52b788;
+      --g4: #74c69d;
+      --g5: #95d5b2;
+      --g6: #d8f3dc;
+      --g7: #f0faf4;
+      --bg: #f3f5f4;
+      --white: #fff;
+      --text: #1a2e23;
+      --muted: #5a7265;
+      --border: #dce9e2;
+      --radius: 10px;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,.07), 0 1px 2px rgba(0,0,0,.05);
+      --shadow-md: 0 4px 20px rgba(0,0,0,.12);
+      --sidebar-w: 242px;
+      --header-h: 58px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Sidebar ─────────────────────────────────── */
+    #sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: var(--sidebar-w);
+      background: var(--g1);
+      display: flex;
+      flex-direction: column;
+      z-index: 300;
+      transition: transform .25s cubic-bezier(.4,0,.2,1);
+    }
+
+    .sb-logo {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 20px 18px 16px;
+      border-bottom: 1px solid rgba(255,255,255,.12);
+    }
+
+    .sb-bear { font-size: 30px; line-height: 1; flex-shrink: 0; }
+
+    .sb-name-wrap { line-height: 1.15; }
+
+    .sb-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -.3px;
+    }
+
+    .sb-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--g5);
+      letter-spacing: .6px;
+      text-transform: uppercase;
+    }
+
+    .sb-dept {
+      padding: 9px 18px;
+      font-size: 11px;
+      color: rgba(255,255,255,.45);
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+
+    .sb-nav { flex: 1; padding: 10px 0; }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      padding: 11px 18px;
+      background: none;
+      border: none;
+      color: rgba(255,255,255,.72);
+      font-size: 14px;
+      font-weight: 500;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background .15s, color .15s;
+      position: relative;
+    }
+
+    .nav-link:hover { background: rgba(255,255,255,.1); color: #fff; }
+
+    .nav-link.active {
+      background: rgba(255,255,255,.14);
+      color: #fff;
+    }
+
+    .nav-link.active::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 6px; bottom: 6px;
+      width: 3px;
+      background: var(--g3);
+      border-radius: 0 2px 2px 0;
+    }
+
+    .nav-icon { font-size: 18px; width: 22px; text-align: center; flex-shrink: 0; }
+
+    .sb-footer {
+      padding: 13px 18px;
+      border-top: 1px solid rgba(255,255,255,.1);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: rgba(255,255,255,.38);
+    }
+
+    .sb-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--g3);
+      flex-shrink: 0;
+    }
+
+    /* ── Overlay ─────────────────────────────────── */
+    #overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 250;
+    }
+    #overlay.show { display: block; }
+
+    /* ── Main ────────────────────────────────────── */
+    #main {
+      margin-left: var(--sidebar-w);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ──────────────────────────────────── */
+    #page-header {
+      position: sticky;
+      top: 0; z-index: 100;
+      height: var(--header-h);
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 26px;
+    }
+
+    #hamburger {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: none;
+      border: none;
+      color: var(--g1);
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 6px;
+    }
+    #hamburger:hover { background: var(--g7); }
+
+    #page-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--g1);
+      letter-spacing: -.3px;
+    }
+
+    /* ── Content ─────────────────────────────────── */
+    #content { padding: 24px; flex: 1; }
+
+    /* ── Card ────────────────────────────────────── */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      padding: 22px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+
+    /* ── Stat cards ──────────────────────────────── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .stat-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      padding: 18px 20px;
+      border-left: 4px solid var(--g3);
+    }
+
+    .sc-icon { font-size: 22px; line-height: 1; margin-bottom: 8px; }
+
+    .sc-value {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--g1);
+      line-height: 1;
+      letter-spacing: -1px;
+    }
+
+    .sc-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .4px;
+      margin-top: 5px;
+    }
+
+    /* ── Dashboard layout ────────────────────────── */
+    .dash-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 16px;
+    }
+
+    .chart-wrap { position: relative; height: 268px; }
+
+    /* ── Activity feed ───────────────────────────── */
+    .act-list { display: flex; flex-direction: column; }
+
+    .act-item {
+      display: flex;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .act-item:last-child { border-bottom: none; }
+
+    .act-pip {
+      margin-top: 6px;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--g3);
+      flex-shrink: 0;
+    }
+
+    .act-body { flex: 1; min-width: 0; }
+
+    .act-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+
+    .act-name { font-size: 14px; font-weight: 700; }
+
+    .act-loc {
+      font-size: 13px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .act-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* ── Badges ──────────────────────────────────── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .badge-cr { background: #fee2e2; color: #991b1b; }
+    .badge-en { background: #ffedd5; color: #9a3412; }
+    .badge-vu { background: #fef9c3; color: #854d0e; }
+    .badge-nt { background: var(--g6); color: var(--g0); }
+    .badge-lc { background: #f1f5f9; color: #475569; }
+
+    /* ── Buttons ─────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 18px;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      border: none;
+      cursor: pointer;
+      transition: filter .15s, transform .1s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .btn-primary { background: var(--g1); color: #fff; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
+
+    .btn-secondary { background: var(--g6); color: var(--g1); }
+    .btn-secondary:hover:not(:disabled) { filter: brightness(.95); }
+
+    .btn-sm { padding: 6px 12px; font-size: 13px; }
+
+    .btn-icon {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 5px 7px;
+      border-radius: 5px;
+      font-size: 15px;
+      line-height: 1;
+      transition: background .15s;
+    }
+    .btn-icon:hover { background: var(--border); }
+
+    /* ── Form ────────────────────────────────────── */
+    .form-card { max-width: 700px; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 16px;
+    }
+    .form-row .form-group { margin-bottom: 0; }
+
+    .f-label { font-size: 13px; font-weight: 600; color: var(--text); }
+    .req { color: #dc2626; }
+
+    .f-input, .f-select, .f-textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--white);
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .f-input:focus, .f-select:focus, .f-textarea:focus {
+      border-color: var(--g3);
+      box-shadow: 0 0 0 3px rgba(82,183,136,.18);
+    }
+    .f-textarea { resize: vertical; min-height: 90px; }
+
+    /* ── iNat panel ──────────────────────────────── */
+    .inat-panel {
+      margin-top: 20px;
+      border-radius: var(--radius);
+      border: 1.5px solid var(--g6);
+      background: var(--g7);
+      overflow: hidden;
+    }
+
+    .inat-loading, .inat-err {
+      padding: 16px 20px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .inat-row {
+      display: flex;
+      gap: 18px;
+      padding: 18px 20px;
+    }
+
+    .inat-photo {
+      width: 130px; height: 130px;
+      object-fit: cover;
+      border-radius: 8px;
+      flex-shrink: 0;
+      background: var(--g6);
+    }
+
+    .inat-text { flex: 1; min-width: 0; }
+    .inat-common { font-size: 16px; font-weight: 800; color: var(--g1); margin-bottom: 2px; }
+    .inat-sci { font-size: 13px; color: var(--muted); font-style: italic; margin-bottom: 8px; }
+    .inat-summary { font-size: 13px; line-height: 1.6; color: var(--text); margin-bottom: 8px; }
+    .inat-link { font-size: 13px; color: var(--g2); font-weight: 600; text-decoration: none; }
+    .inat-link:hover { text-decoration: underline; }
+
+    /* ── Alerts ──────────────────────────────────── */
+    .alert {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .alert-ok  { background: var(--g6); color: var(--g0); }
+    .alert-err { background: #fee2e2; color: #991b1b; }
+
+    /* ── Sightings table ─────────────────────────── */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .f-sel, .f-date {
+      padding: 8px 11px;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      font-size: 13px;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--white);
+      outline: none;
+    }
+    .f-sel:focus, .f-date:focus {
+      border-color: var(--g3);
+      box-shadow: 0 0 0 3px rgba(82,183,136,.18);
+    }
+
+    .res-count { margin-left: auto; font-size: 13px; color: var(--muted); font-weight: 500; }
+
+    .tbl-wrap { overflow-x: auto; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+    thead th {
+      text-align: left;
+      padding: 9px 14px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      color: var(--muted);
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+      background: var(--white);
+    }
+
+    tbody tr { transition: background .1s; }
+    tbody tr:hover { background: var(--g7); }
+    tbody td { padding: 11px 14px; vertical-align: top; border-bottom: 1px solid var(--border); }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .td-sp-name { font-size: 14px; font-weight: 700; display: block; }
+    .td-sci { font-size: 12px; color: var(--muted); font-style: italic; }
+    .td-actions { display: flex; gap: 4px; }
+
+    .empty-row td { text-align: center; padding: 40px !important; color: var(--muted); }
+
+    /* ── Pagination ──────────────────────────────── */
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+    .pag-info { font-size: 13px; color: var(--muted); margin-right: 4px; }
+    .ellipsis { color: var(--muted); padding: 0 2px; }
+
+    /* ── Modal ───────────────────────────────────── */
+    #modal { position: fixed; inset: 0; z-index: 400; }
+
+    .modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+
+    .modal-box {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(620px, calc(100vw - 32px));
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--white);
+      border-radius: 12px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px 0;
+      margin-bottom: 18px;
+    }
+    .modal-head h3 { font-size: 17px; font-weight: 700; color: var(--g1); }
+
+    .modal-close {
+      background: none; border: none;
+      font-size: 24px; line-height: 1;
+      color: var(--muted); cursor: pointer;
+      padding: 2px 6px; border-radius: 4px;
+    }
+    .modal-close:hover { background: var(--g6); }
+    .modal-body { padding: 0 24px 24px; }
+
+    /* ── Utilities ───────────────────────────────── */
+    .hidden { display: none !important; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .empty-state-icon { font-size: 38px; margin-bottom: 10px; }
+    .empty-state p { font-size: 14px; }
+
+    /* ── Responsive ──────────────────────────────── */
+    @media (max-width: 1100px) {
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+      .dash-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 768px) {
+      #sidebar { transform: translateX(-100%); }
+      #sidebar.open { transform: translateX(0); }
+      #main { margin-left: 0; }
+      #hamburger { display: flex; }
+      #content { padding: 16px; }
+      .stat-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .form-row { grid-template-columns: 1fr; }
+      .inat-row { flex-direction: column; }
+      .inat-photo { width: 100%; height: 180px; }
+    }
+
+    @media (max-width: 480px) {
+      .sc-value { font-size: 22px; }
+      .stat-grid { gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+<aside id="sidebar">
+  <div class="sb-logo">
+    <span class="sb-bear">🐻</span>
+    <div class="sb-name-wrap">
+      <div class="sb-title">CalWildlife Tracker</div>
+      <div class="sb-sub">CDFW</div>
+    </div>
+  </div>
+  <div class="sb-dept">California Dept. of Fish &amp; Wildlife</div>
+  <nav class="sb-nav" id="sb-nav">
+    <button class="nav-link active" data-view="dashboard">
+      <span class="nav-icon">📊</span><span>Dashboard</span>
+    </button>
+    <button class="nav-link" data-view="log">
+      <span class="nav-icon">📝</span><span>Log a Sighting</span>
+    </button>
+    <button class="nav-link" data-view="sightings">
+      <span class="nav-icon">📋</span><span>Sightings Table</span>
+    </button>
+  </nav>
+  <div class="sb-footer">
+    <span class="sb-dot"></span>Field Operations System
+  </div>
+</aside>
+
+<div id="overlay"></div>
+
+<div id="main">
+  <header id="page-header">
+    <button id="hamburger" aria-label="Open navigation">
+      <svg width="20" height="16" viewBox="0 0 20 16" fill="currentColor">
+        <rect width="20" height="2.5" rx="1.25"/>
+        <rect y="6.75" width="20" height="2.5" rx="1.25"/>
+        <rect y="13.5" width="20" height="2.5" rx="1.25"/>
+      </svg>
+    </button>
+    <h2 id="page-title">Dashboard</h2>
+  </header>
+  <div id="content"></div>
+</div>
+
+<div id="modal" class="hidden"></div>
+
+<script>
+'use strict';
+
+/* ── Constants ──────────────────────────────────────────────────── */
+const CA_COUNTIES = [
+  'Alameda','Alpine','Amador','Butte','Calaveras','Colusa','Contra Costa',
+  'Del Norte','El Dorado','Fresno','Glenn','Humboldt','Imperial','Inyo','Kern',
+  'Kings','Lake','Lassen','Los Angeles','Madera','Marin','Mariposa','Mendocino',
+  'Merced','Modoc','Mono','Monterey','Napa','Nevada','Orange','Placer','Plumas',
+  'Riverside','Sacramento','San Benito','San Bernardino','San Diego',
+  'San Francisco','San Joaquin','San Luis Obispo','San Mateo','Santa Barbara',
+  'Santa Clara','Santa Cruz','Shasta','Sierra','Siskiyou','Solano','Sonoma',
+  'Stanislaus','Sutter','Tehama','Trinity','Tulare','Tuolumne','Ventura',
+  'Yolo','Yuba',
+];
+
+const PAGE_SIZE = 10;
+const VIEW_TITLES = { dashboard: 'Dashboard', log: 'Log a Sighting', sightings: 'Sightings Table' };
+
+/* ── State ──────────────────────────────────────────────────────── */
+const S = {
+  view: 'dashboard',
+  species: [],
+  sightings: [],
+  tablePage: 0,
+  filters: { species_id: '', county: '', dateFrom: '', dateTo: '' },
+  chart: null,
+};
+
+/* ── Bootstrap ──────────────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', async () => {
+  setupSidebar();
+  setupMobile();
+  await loadAll();
+  const hash = location.hash.slice(1);
+  navigate(VIEW_TITLES[hash] ? hash : 'dashboard');
+  window.addEventListener('hashchange', () => {
+    const h = location.hash.slice(1);
+    if (VIEW_TITLES[h] && h !== S.view) navigate(h);
+  });
+});
+
+async function loadAll() {
+  try {
+    [S.species, S.sightings] = await Promise.all([
+      api('/api/species'),
+      api('/api/sightings?limit=500'),
+    ]);
+  } catch (e) {
+    console.error('Failed to load data:', e);
+  }
+}
+
+/* ── Navigation ─────────────────────────────────────────────────── */
+function setupSidebar() {
+  document.querySelectorAll('.nav-link').forEach(btn => {
+    btn.addEventListener('click', () => navigate(btn.dataset.view));
+  });
+}
+
+function navigate(view) {
+  S.view = view;
+  location.hash = view;
+
+  document.querySelectorAll('.nav-link').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.view === view);
+  });
+  document.getElementById('page-title').textContent = VIEW_TITLES[view] || view;
+
+  if (view !== 'dashboard' && S.chart) {
+    S.chart.destroy();
+    S.chart = null;
+  }
+
+  const el = document.getElementById('content');
+  if (view === 'dashboard')  renderDashboard(el);
+  else if (view === 'log')   renderLogForm(el);
+  else if (view === 'sightings') renderSightingsView(el);
+
+  closeMobile();
+}
+
+/* ── Mobile ─────────────────────────────────────────────────────── */
+function setupMobile() {
+  document.getElementById('hamburger').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('overlay').classList.add('show');
+  });
+  document.getElementById('overlay').addEventListener('click', closeMobile);
+}
+function closeMobile() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+}
+
+/* ── Dashboard ──────────────────────────────────────────────────── */
+function renderDashboard(el) {
+  const { sightings, species } = S;
+  const total    = sightings.length;
+  const spCount  = new Set(sightings.map(s => s.species_id)).size;
+  const counties = new Set(sightings.map(s => s.county).filter(Boolean)).size;
+  const latest   = sightings.reduce((best, s) => (!best || s.date > best.date) ? s : best, null);
+
+  el.innerHTML = `
+    <div class="stat-grid">
+      ${sc('🔭', String(total),           'Total Sightings')}
+      ${sc('🐾', String(spCount),         'Species Tracked')}
+      ${sc('📍', String(counties),        'Counties Covered')}
+      ${sc('📅', latest ? fmtDate(latest.date) : '—', 'Most Recent Sighting')}
+    </div>
+    <div class="dash-grid">
+      <div class="card">
+        <div class="card-title">Sightings by Species</div>
+        ${total ? '<div class="chart-wrap"><canvas id="spchart"></canvas></div>'
+                : emptyState('📊', 'No sightings recorded yet')}
+      </div>
+      <div class="card">
+        <div class="card-title">Recent Activity</div>
+        <div class="act-list" id="actfeed"></div>
+      </div>
+    </div>`;
+
+  if (total) buildChart();
+  renderActivity();
+}
+
+function sc(icon, value, label) {
+  return `<div class="stat-card">
+    <div class="sc-icon">${icon}</div>
+    <div class="sc-value">${esc(value)}</div>
+    <div class="sc-label">${label}</div>
+  </div>`;
+}
+
+function buildChart() {
+  const counts = {};
+  S.sightings.forEach(s => { counts[s.common_name] = (counts[s.common_name] || 0) + 1; });
+  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+
+  if (S.chart) { S.chart.destroy(); S.chart = null; }
+
+  const ctx = document.getElementById('spchart').getContext('2d');
+  S.chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: sorted.map(([n]) => n),
+      datasets: [{
+        label: 'Sightings',
+        data: sorted.map(([, c]) => c),
+        backgroundColor: '#52b788',
+        borderColor: '#2d6a4f',
+        borderWidth: 1.5,
+        borderRadius: 5,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.parsed.y} sighting${ctx.parsed.y !== 1 ? 's' : ''}`,
+          },
+        },
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { stepSize: 1, callback: v => Number.isInteger(v) ? v : '' },
+          grid: { color: 'rgba(0,0,0,.06)' },
+        },
+        x: {
+          grid: { display: false },
+          ticks: { maxRotation: 35, minRotation: 0 },
+        },
+      },
+    },
+  });
+}
+
+function renderActivity() {
+  const el = document.getElementById('actfeed');
+  if (!el) return;
+  const items = [...S.sightings].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  if (!items.length) { el.innerHTML = emptyState('🔍', 'No sightings yet'); return; }
+  el.innerHTML = items.map(s => `
+    <div class="act-item">
+      <div class="act-pip"></div>
+      <div class="act-body">
+        <div class="act-head">
+          <span class="act-name">${esc(s.common_name)}</span>
+          <span class="badge ${statusBadge(s.conservation_status)}">${esc(s.conservation_status || 'Unknown')}</span>
+        </div>
+        <div class="act-loc">📍 ${esc(s.location)}${s.county ? ', ' + esc(s.county) : ''}</div>
+        <div class="act-meta">${fmtDate(s.date)} &middot; ${s.count} individual${s.count !== 1 ? 's' : ''}${s.reported_by ? ' &middot; ' + esc(s.reported_by) : ''}</div>
+      </div>
+    </div>`).join('');
+}
+
+/* ── Log a Sighting ─────────────────────────────────────────────── */
+function renderLogForm(el) {
+  const countyOpts = CA_COUNTIES.map(c => `<option value="${c}">${c}</option>`).join('');
+  const speciesOpts = S.species.map(s =>
+    `<option value="${s.id}" data-inat="${s.inat_taxon_id || ''}">${esc(s.common_name)}</option>`
+  ).join('');
+
+  el.innerHTML = `
+    <div class="card form-card">
+      <form id="log-form" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="f-label" for="f-species">Species <span class="req">*</span></label>
+            <select class="f-select" id="f-species" required>
+              <option value="">Select species…</option>${speciesOpts}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="f-label" for="f-reporter">Reported By</label>
+            <input class="f-input" id="f-reporter" type="text" placeholder="Observer name or badge ID">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="f-label" for="f-location">Location <span class="req">*</span></label>
+            <input class="f-input" id="f-location" type="text" required placeholder="e.g. Pinnacles National Park">
+          </div>
+          <div class="form-group">
+            <label class="f-label" for="f-county">County <span class="req">*</span></label>
+            <select class="f-select" id="f-county" required>
+              <option value="">Select county…</option>${countyOpts}
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="f-label" for="f-date">Date <span class="req">*</span></label>
+            <input class="f-input" id="f-date" type="date" required value="${today()}">
+          </div>
+          <div class="form-group">
+            <label class="f-label" for="f-count">Count</label>
+            <input class="f-input" id="f-count" type="number" min="1" value="1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="f-label" for="f-notes">Notes</label>
+          <textarea class="f-textarea" id="f-notes" placeholder="Behavioral observations, habitat conditions, tags…"></textarea>
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary">Submit Sighting</button>
+        </div>
+      </form>
+      <div id="log-msg" class="hidden"></div>
+      <div id="inat-panel" class="inat-panel hidden"></div>
+    </div>`;
+
+  document.getElementById('f-species').addEventListener('change', onSpeciesSelect);
+  document.getElementById('log-form').addEventListener('submit', onLogSubmit);
+}
+
+async function onSpeciesSelect(e) {
+  const opt    = e.target.selectedOptions[0];
+  const inatId = opt?.dataset?.inat;
+  const panel  = document.getElementById('inat-panel');
+  if (!inatId) { panel.classList.add('hidden'); return; }
+
+  panel.classList.remove('hidden');
+  panel.innerHTML = '<div class="inat-loading">Loading species info…</div>';
+
+  try {
+    const data  = await fetch(`https://api.inaturalist.org/v1/taxa/${inatId}`).then(r => r.json());
+    const taxon = data.results?.[0];
+    if (!taxon) throw new Error('not found');
+
+    const photoUrl = taxon.default_photo?.medium_url;
+    const rawSummary = taxon.wikipedia_summary?.replace(/<[^>]+>/g, '').trim() || '';
+    const snippet    = rawSummary.length > 360
+      ? rawSummary.slice(0, 360).replace(/\s\S+$/, '') + '…'
+      : rawSummary;
+    const wikiUrl = taxon.wikipedia_url;
+
+    panel.innerHTML = `
+      <div class="inat-row">
+        ${photoUrl ? `<img class="inat-photo" src="${photoUrl}" alt="${esc(taxon.preferred_common_name || taxon.name)}" loading="lazy">` : ''}
+        <div class="inat-text">
+          <div class="inat-common">${esc(taxon.preferred_common_name || taxon.name)}</div>
+          <div class="inat-sci">${esc(taxon.name)}</div>
+          ${snippet ? `<p class="inat-summary">${esc(snippet)}</p>` : ''}
+          ${wikiUrl ? `<a class="inat-link" href="${wikiUrl}" target="_blank" rel="noopener noreferrer">Read more on Wikipedia →</a>` : ''}
+        </div>
+      </div>`;
+  } catch {
+    panel.innerHTML = '<div class="inat-err">⚠ Could not load species info from iNaturalist.</div>';
+  }
+}
+
+async function onLogSubmit(e) {
+  e.preventDefault();
+  const msg = document.getElementById('log-msg');
+  const btn = e.target.querySelector('[type=submit]');
+
+  const body = {
+    species_id:  parseInt(document.getElementById('f-species').value),
+    location:    document.getElementById('f-location').value.trim(),
+    county:      document.getElementById('f-county').value,
+    date:        document.getElementById('f-date').value,
+    count:       parseInt(document.getElementById('f-count').value) || 1,
+    notes:       document.getElementById('f-notes').value.trim() || null,
+    reported_by: document.getElementById('f-reporter').value.trim() || null,
+  };
+
+  if (!body.species_id || !body.location || !body.county || !body.date) {
+    showAlert(msg, 'err', 'Please fill in all required fields.');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Submitting…';
+  try {
+    await api('/api/sightings', { method: 'POST', body });
+    S.sightings = await api('/api/sightings?limit=500');
+    e.target.reset();
+    document.getElementById('f-date').value = today();
+    document.getElementById('f-count').value = '1';
+    document.getElementById('inat-panel').classList.add('hidden');
+    showAlert(msg, 'ok', '✓ Sighting recorded successfully!');
+    setTimeout(() => msg.classList.add('hidden'), 5000);
+  } catch {
+    showAlert(msg, 'err', 'Error submitting sighting. Please try again.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Submit Sighting';
+  }
+}
+
+/* ── Sightings Table ────────────────────────────────────────────── */
+function renderSightingsView(el) {
+  const speciesOpts = S.species.map(s =>
+    `<option value="${s.id}">${esc(s.common_name)}</option>`
+  ).join('');
+  const countyOpts = CA_COUNTIES.map(c => `<option value="${c}">${c}</option>`).join('');
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="filter-bar">
+        <select class="f-sel" id="t-sp">
+          <option value="">All Species</option>${speciesOpts}
+        </select>
+        <select class="f-sel" id="t-co">
+          <option value="">All Counties</option>${countyOpts}
+        </select>
+        <input class="f-date" id="t-from" type="date" title="From date">
+        <input class="f-date" id="t-to"   type="date" title="To date">
+        <button class="btn btn-secondary btn-sm" onclick="clearFilters()">Clear</button>
+        <span class="res-count" id="res-count"></span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th><th>Species</th><th>Location</th>
+              <th>County</th><th>Count</th><th>Reported By</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-body"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="pag"></div>
+    </div>`;
+
+  const { species_id, county, dateFrom, dateTo } = S.filters;
+  document.getElementById('t-sp').value   = species_id;
+  document.getElementById('t-co').value   = county;
+  document.getElementById('t-from').value = dateFrom;
+  document.getElementById('t-to').value   = dateTo;
+
+  ['t-sp','t-co','t-from','t-to'].forEach(id => {
+    document.getElementById(id).addEventListener('change', applyFilters);
+  });
+  applyFilters();
+}
+
+function applyFilters() {
+  S.filters = {
+    species_id: document.getElementById('t-sp')?.value   || '',
+    county:     document.getElementById('t-co')?.value   || '',
+    dateFrom:   document.getElementById('t-from')?.value || '',
+    dateTo:     document.getElementById('t-to')?.value   || '',
+  };
+  S.tablePage = 0;
+  renderTable();
+}
+
+window.clearFilters = function() {
+  ['t-sp','t-co','t-from','t-to'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  S.filters = { species_id: '', county: '', dateFrom: '', dateTo: '' };
+  S.tablePage = 0;
+  renderTable();
+};
+
+function getFiltered() {
+  const { species_id, county, dateFrom, dateTo } = S.filters;
+  return S.sightings.filter(s => {
+    if (species_id && String(s.species_id) !== species_id) return false;
+    if (county     && s.county !== county)                  return false;
+    if (dateFrom   && s.date < dateFrom)                    return false;
+    if (dateTo     && s.date > dateTo)                      return false;
+    return true;
+  });
+}
+
+function renderTable() {
+  const all  = getFiltered();
+  const p    = S.tablePage;
+  const rows = all.slice(p * PAGE_SIZE, (p + 1) * PAGE_SIZE);
+
+  const rc = document.getElementById('res-count');
+  if (rc) rc.textContent = `${all.length} result${all.length !== 1 ? 's' : ''}`;
+
+  const tbody = document.getElementById('tbl-body');
+  if (!tbody) return;
+
+  tbody.innerHTML = rows.length
+    ? rows.map(s => `
+        <tr>
+          <td>${fmtDate(s.date)}</td>
+          <td>
+            <span class="td-sp-name">${esc(s.common_name)}</span>
+            <span class="td-sci">${esc(s.scientific_name)}</span>
+          </td>
+          <td>${esc(s.location)}</td>
+          <td>${s.county ? esc(s.county) : '—'}</td>
+          <td>${s.count}</td>
+          <td>${s.reported_by ? esc(s.reported_by) : '—'}</td>
+          <td>
+            <div class="td-actions">
+              <button class="btn-icon" title="Edit"   onclick="openEdit(${s.id})">✏️</button>
+              <button class="btn-icon" title="Delete" onclick="doDelete(${s.id})">🗑️</button>
+            </div>
+          </td>
+        </tr>`).join('')
+    : '<tr class="empty-row"><td colspan="7">No sightings match these filters.</td></tr>';
+
+  renderPag(all.length);
+}
+
+function renderPag(total) {
+  const el = document.getElementById('pag');
+  if (!el) return;
+  const pages = Math.ceil(total / PAGE_SIZE);
+  const p = S.tablePage;
+  if (pages <= 1) { el.innerHTML = ''; return; }
+
+  let h = `<span class="pag-info">${p * PAGE_SIZE + 1}–${Math.min((p + 1) * PAGE_SIZE, total)} of ${total}</span>`;
+  h += `<button class="btn btn-secondary btn-sm" ${p === 0 ? 'disabled' : ''} onclick="goPage(${p - 1})">← Prev</button>`;
+
+  for (let i = 0; i < pages; i++) {
+    if (i === 0 || i === pages - 1 || (i >= p - 1 && i <= p + 1)) {
+      h += `<button class="btn ${i === p ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick="goPage(${i})">${i + 1}</button>`;
+    } else if (i === p - 2 || i === p + 2) {
+      h += `<span class="ellipsis">…</span>`;
+    }
+  }
+
+  h += `<button class="btn btn-secondary btn-sm" ${p >= pages - 1 ? 'disabled' : ''} onclick="goPage(${p + 1})">Next →</button>`;
+  el.innerHTML = h;
+}
+
+window.goPage = function(p) {
+  const all = getFiltered();
+  const max = Math.max(0, Math.ceil(all.length / PAGE_SIZE) - 1);
+  S.tablePage = Math.min(Math.max(0, p), max);
+  renderTable();
+};
+
+window.doDelete = async function(id) {
+  if (!confirm('Delete this sighting? This cannot be undone.')) return;
+  try {
+    await fetch(`/api/sightings/${id}`, { method: 'DELETE' });
+    S.sightings = S.sightings.filter(s => s.id !== id);
+    renderTable();
+  } catch {
+    alert('Failed to delete sighting.');
+  }
+};
+
+/* ── Edit modal ─────────────────────────────────────────────────── */
+window.openEdit = function(id) {
+  const s = S.sightings.find(x => x.id === id);
+  if (!s) return;
+
+  const spOpts  = S.species.map(sp =>
+    `<option value="${sp.id}" ${sp.id === s.species_id ? 'selected' : ''}>${esc(sp.common_name)}</option>`
+  ).join('');
+  const coOpts  = CA_COUNTIES.map(c =>
+    `<option value="${c}" ${c === s.county ? 'selected' : ''}>${c}</option>`
+  ).join('');
+
+  const modal = document.getElementById('modal');
+  modal.classList.remove('hidden');
+  modal.innerHTML = `
+    <div class="modal-backdrop" onclick="closeModal()"></div>
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Edit Sighting</h3>
+        <button class="modal-close" onclick="closeModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="edit-form" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="f-label">Species</label>
+              <select class="f-select" id="e-sp">${spOpts}</select>
+            </div>
+            <div class="form-group">
+              <label class="f-label">Date</label>
+              <input class="f-input" id="e-date" type="date" value="${s.date}">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="f-label">Location</label>
+              <input class="f-input" id="e-loc" type="text" value="${esc(s.location)}">
+            </div>
+            <div class="form-group">
+              <label class="f-label">County</label>
+              <select class="f-select" id="e-co">
+                <option value="">Select county…</option>${coOpts}
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="f-label">Count</label>
+              <input class="f-input" id="e-cnt" type="number" min="1" value="${s.count}">
+            </div>
+            <div class="form-group">
+              <label class="f-label">Reported By</label>
+              <input class="f-input" id="e-rep" type="text" value="${esc(s.reported_by || '')}">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="f-label">Notes</label>
+            <textarea class="f-textarea" id="e-notes">${esc(s.notes || '')}</textarea>
+          </div>
+          <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px">
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>`;
+
+  document.getElementById('edit-form').addEventListener('submit', ev => submitEdit(ev, id));
+};
+
+async function submitEdit(e, id) {
+  e.preventDefault();
+  const btn  = e.target.querySelector('[type=submit]');
+  const body = {
+    species_id:  parseInt(document.getElementById('e-sp').value),
+    date:        document.getElementById('e-date').value,
+    location:    document.getElementById('e-loc').value.trim(),
+    county:      document.getElementById('e-co').value,
+    count:       parseInt(document.getElementById('e-cnt').value) || 1,
+    reported_by: document.getElementById('e-rep').value.trim()   || null,
+    notes:       document.getElementById('e-notes').value.trim() || null,
+  };
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  try {
+    const updated = await api(`/api/sightings/${id}`, { method: 'PUT', body });
+    const idx = S.sightings.findIndex(s => s.id === id);
+    if (idx !== -1) S.sightings[idx] = updated;
+    closeModal();
+    renderTable();
+  } catch {
+    alert('Failed to save changes.');
+    btn.disabled = false;
+    btn.textContent = 'Save Changes';
+  }
+}
+
+window.closeModal = function() {
+  const m = document.getElementById('modal');
+  m.classList.add('hidden');
+  m.innerHTML = '';
+};
+
+/* ── Utilities ──────────────────────────────────────────────────── */
+async function api(url, { method = 'GET', body } = {}) {
+  const opts = { method, headers: body ? { 'Content-Type': 'application/json' } : {} };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  if (r.status === 204) return null;
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  return new Date(d + 'T00:00:00').toLocaleDateString('en-US', {
+    year: 'numeric', month: 'short', day: 'numeric',
+  });
+}
+
+function today() { return new Date().toISOString().slice(0, 10); }
+
+function esc(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function statusBadge(status) {
+  if (!status) return 'badge-lc';
+  if (status.includes('Critically')) return 'badge-cr';
+  if (status.includes('Endangered')) return 'badge-en';
+  if (status.includes('Vulnerable')) return 'badge-vu';
+  if (status.includes('Near'))       return 'badge-nt';
+  return 'badge-lc';
+}
+
+function emptyState(icon, msg) {
+  return `<div class="empty-state"><div class="empty-state-icon">${icon}</div><p>${msg}</p></div>`;
+}
+
+function showAlert(el, type, text) {
+  el.className = `alert alert-${type}`;
+  el.textContent = text;
+}
+</script>
+</body>
+</html>
